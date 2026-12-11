@@ -208,6 +208,19 @@ def cek_kosong(df):
         st.stop()
 
 
+def ingat(kunci_pilihan, awal, boleh=None):
+    # simpan pilihan walaupun pindah menu
+    nilai = st.session_state.get(kunci_pilihan, awal)
+    if boleh is not None and nilai not in boleh:
+        nilai = awal
+    st.session_state[kunci_pilihan] = nilai
+
+
+# dijalankan di semua menu supaya pilihan tidak terhapus
+for k in ("tahun", "bulan", "dari", "sampai", "pengelola"):
+    if k in st.session_state:
+        st.session_state[k] = st.session_state[k]
+
 with st.sidebar:
     st.markdown('<div class="logo">LOGO</div>', unsafe_allow_html=True)
     menu = st.radio("Menu", ["Overview", "Detail Harian", "Per Pengelola CPC", "Update Data"],
@@ -253,8 +266,10 @@ if menu == "Overview":
     tahun_list = sorted({2025, 2026, 2027} | set(data["waktu_capture"].dt.year.dropna().astype(int)))
     akhir = data["waktu_capture"].max()
     a, b, _ = st.columns([1, 1, 3])
-    tahun = a.selectbox("Tahun", tahun_list, index=tahun_list.index(akhir.year))
-    bulan = b.selectbox("Bulan", BULAN, index=akhir.month)
+    ingat("tahun", int(akhir.year), tahun_list)
+    ingat("bulan", BULAN[akhir.month], BULAN)
+    tahun = a.selectbox("Tahun", tahun_list, key="tahun")
+    bulan = b.selectbox("Bulan", BULAN, key="bulan")
     df = data[data["waktu_capture"].dt.year == tahun]
     if bulan != "Semua":
         df = df[df["waktu_capture"].dt.month == BULAN.index(bulan)]
@@ -269,13 +284,18 @@ if menu == "Overview":
 
 elif menu == "Detail Harian":
     awal, akhir = data["waktu_capture"].min().date(), data["waktu_capture"].max().date()
-    pilih = st.date_input("Rentang tanggal", (awal, akhir), min_value=awal, max_value=akhir,
-                          format="DD/MM/YYYY")
-    if len(pilih) != 2:
-        st.info("Pilih tanggal akhir.")
+    ingat("dari", awal)
+    ingat("sampai", akhir)
+    for k in ("dari", "sampai"):
+        st.session_state[k] = min(max(st.session_state[k], awal), akhir)
+    a, b, _ = st.columns([1, 1, 3])
+    dari = a.date_input("Dari tanggal", key="dari", min_value=awal, max_value=akhir, format="DD/MM/YYYY")
+    sampai = b.date_input("Sampai tanggal", key="sampai", min_value=awal, max_value=akhir, format="DD/MM/YYYY")
+    if dari > sampai:
+        st.warning("Tanggal awal tidak boleh setelah tanggal akhir.")
         st.stop()
     hari = data["waktu_capture"].dt.date
-    df = data[(hari >= pilih[0]) & (hari <= pilih[1])]
+    df = data[(hari >= dari) & (hari <= sampai)]
     cek_kosong(df)
     kartu(df)
     tren(df)
@@ -291,7 +311,9 @@ else:
     grafik(fig, "Cash out per pengelola CPC", max(400, 28 * r["pengelola"].nunique() + 100))
     st.dataframe(pd.crosstab(data["pengelola"], data["analisa"], margins=True, margins_name="Total"),
                  use_container_width=True)
-    pilih = st.selectbox("Lihat detail pengelola", sorted(data["pengelola"].unique()))
+    daftar = sorted(data["pengelola"].unique())
+    ingat("pengelola", daftar[0], daftar)
+    pilih = st.selectbox("Lihat detail pengelola", daftar, key="pengelola")
     df = data[data["pengelola"] == pilih]
     kartu(df)
     tabel(df)
