@@ -46,8 +46,11 @@ NAMA = {"Jam Capture": "waktu_capture", "Regional Office": "regional", "Branch O
 
 
 def klien():
-    return bigquery.Client(project=PROJECT)
-
+    import json
+    from google.oauth2 import service_account
+    info = json.loads(st.secrets["gcp_json"])
+    kred = service_account.Credentials.from_service_account_info(info)
+    return bigquery.Client(project=PROJECT, credentials=kred)
 
 def query(sql):
     return klien().query(sql).to_dataframe(create_bqstorage_client=False)
