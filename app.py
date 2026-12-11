@@ -27,10 +27,12 @@ html, body, .stApp, .stApp p, .stApp h1, .stApp div.card {font-family:'Plus Jaka
 .bar {height:8px; background:#EEF1F6; border-radius:9px; overflow:hidden; margin:8px 0; display:flex;}
 .row {display:flex; justify-content:space-between; padding:9px 0; border-bottom:1px solid #EEF1F6; font-size:13px;}
 [data-testid="stHeader"] {background:#00529C;}
-[data-testid="stHeader"]::before {content:"CRM BRI"; position:absolute; left:5rem; top:50%;
+[data-testid="stHeader"]::before {content:"CRM BRI"; position:absolute; left:2rem; top:50%;
  transform:translateY(-50%); color:#FFF; font-size:20px; font-weight:800;}
 [data-testid="stHeader"] * {color:#FFF;}
-.block-container {padding-top:4rem !important;}
+.block-container {padding-top:5rem;}
+.stApp:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stHeader"]::before {left:4.5rem;}
+.block-container {padding-top:4.5rem !important;}
 .stApp h1 {padding-top:0; font-size:32px;}
 .stApp h1 a {display:none;}
 </style>""", unsafe_allow_html=True)
@@ -51,6 +53,7 @@ def klien():
     info = json.loads(st.secrets["gcp_json"])
     kred = service_account.Credentials.from_service_account_info(info)
     return bigquery.Client(project=PROJECT, credentials=kred)
+
 
 def query(sql):
     return klien().query(sql).to_dataframe(create_bqstorage_client=False)
@@ -178,7 +181,9 @@ def komposisi(df):
     k = df["analisa"].value_counts().rename_axis("analisa").reset_index(name="jumlah")
     fig = px.pie(k, names="analisa", values="jumlah", hole=0.68, color="analisa",
                  color_discrete_map=WARNA)
-    fig.update_traces(textinfo="percent", textposition="outside", sort=False)
+    fig.update_traces(textinfo="percent", textposition="inside", sort=False,
+                      insidetextorientation="horizontal")
+    fig.update_layout(uniformtext_minsize=11, uniformtext_mode="hide")
     fig.add_annotation(text=f"<b>{len(df)}</b><br>cash out", showarrow=False, font_size=18)
     grafik(fig, "Komposisi penyebab")
 
